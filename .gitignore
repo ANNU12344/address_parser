@@ -1,0 +1,28 @@
+# secrets: never commit (use .env.example as the template)
+.env
+.env.*
+!.env.example
+
+# virtual environments
+venv/
+venv312/
+wsl_venv/
+.venv/
+
+# python cache
+__pycache__/
+*.pyc
+
+# outputs: contain real addresses / personal data
+output/
+output.csv
+output.json
+parsed_addresses.json
+results.csv
+results.jsonl
+
+# editor / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

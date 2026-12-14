@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+requests
+# pinned: psycopg-binary 3.3.10 is blocked by Windows Smart App Control on this laptop, 3.3.9 runs
+psycopg[binary]==3.3.9
+psycopg-binary==3.3.9
