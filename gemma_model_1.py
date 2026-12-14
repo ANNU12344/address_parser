@@ -237,6 +237,26 @@ def matching_key(value):
     return None
 
 
+SEPARATORS = re.compile(r"[,;\n]|\s+-\s+")      # how the address is cut into pieces
+PINCODE_RE = re.compile(r"\b7\d{5}\b")
+
+
+def landmark_piece(address):
+    """The WHOLE piece of the address (between commas) that starts with a landmark
+    word, copied as written:  "..., Near M.G. Marg Arithang, Gangtok" -> "Near M.G. Marg Arithang".
+
+    None when there is no such piece, or when the address has no commas at all /
+    the piece holds the pin code (then the piece is too long to be only a landmark).
+    """
+    pieces = [p.strip() for p in SEPARATORS.split(address)]
+    if len([p for p in pieces if p]) < 2:
+        return None
+    for piece in pieces:
+        if piece and KW["landmark"].search(piece) and not PINCODE_RE.search(piece):
+            return piece
+    return None
+
+
 def validate(address, raw):
     addr_n = " " + norm(address) + " "
     out = {f: ([] if f == "locality" else None) for f in FIELDS}
@@ -285,6 +305,23 @@ def validate(address, raw):
             flags.append(f"second value for {target} kept in locality: {val!r}")
             if target not in UNIT_FIELDS:
                 out["locality"].append(val)
+
+    # 2b. landmark = the whole piece "Near ... " up to the next comma, never only a part.
+    #     The LLM sometimes cuts "Near M.G. Marg Arithang" into "Near M.G. Marg" + "Arithang".
+    piece = landmark_piece(address)
+    if piece:
+        if out["landmark"] != piece:
+            flags.append(f"landmark set to the whole phrase: {out['landmark']!r} -> {piece!r}")
+            out["landmark"] = piece
+        # a value that is written ONLY inside the landmark phrase belongs to the landmark
+        rest = addr_n.replace(f" {norm(piece)} ", " | ", 1)
+        for f in FIELDS:
+            if f in ("landmark", "locality", "state", "pincode", "care_of") or not out[f]:
+                continue
+            v = f" {norm(out[f])} "
+            if v in f" {norm(piece)} " and v not in rest:
+                flags.append(f"removed {f} (part of the landmark): {out[f]!r}")
+                out[f] = None
 
     # 3. pincode, state, district straight from the address text
     m = re.search(r"\b(7\d{5})\b", address)
