@@ -60,6 +60,7 @@ def parse_one(req: ParseRequest):
         input_address=result["input_address"],
         parsed_address=result["parsed_address"],
         flags=result.get("flags", []),
+        tags=result.get("tags", []),
         lgd=result.get("lgd"),
         model=model,
         time_ms=ms,
@@ -75,7 +76,8 @@ def parse_batch(req: BatchParseRequest):
             result, ms = service.parse_address(address, model)
             results.append(BatchItem(input_address=address, success=True,
                                      parsed_address=result["parsed_address"],
-                                     flags=result.get("flags", []), lgd=result.get("lgd"),
+                                     flags=result.get("flags", []), tags=result.get("tags", []),
+                                     lgd=result.get("lgd"),
                                      time_ms=ms))
         except service.ParserError as e:
             if e.error == "ollama_unreachable":

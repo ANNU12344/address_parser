@@ -77,6 +77,7 @@ class ParseResponse(BaseModel):
     input_address: str
     parsed_address: ParsedAddress
     flags: List[str] = Field(default_factory=list, description="What the validation corrected")
+    tags: List[str] = Field(default_factory=list, description="Address category tags, e.g. abbreviated_floor, legacy_district_name, missing_commas")
     lgd: Optional[Dict[str, Any]] = Field(
         None, description="District / sub-district / state found in the LGD tables, with "
                           "confidence and evidence (see lgd_lookup.py)")
@@ -89,6 +90,7 @@ class BatchItem(BaseModel):
     success: bool
     parsed_address: Optional[ParsedAddress] = None
     flags: List[str] = []
+    tags: List[str] = []
     lgd: Optional[Dict[str, Any]] = None
     error: Optional[str] = None
     time_ms: int

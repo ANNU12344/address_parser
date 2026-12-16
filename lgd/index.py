@@ -7,6 +7,9 @@ The name index: every LGD name of Sikkim, and which district(s) it lies in.
 
 Each entry is (level, display name, district codes, sub-district codes).
 One spelling can have several entries: "rangpo" is a town AND a sub-district.
+
+villages["kitam"] -> [(village code, "Kitam", sub-district code)]   (to report the village)
+village_gps / village_blocks / pin_villages / zila_panchayat: see _add_village_details()
 """
 from collections import defaultdict
 
@@ -40,6 +43,7 @@ class LgdData:
         self._add_gram_panchayats(rows, local_bodies)
         self._add_towns_and_wards(rows, local_bodies)
         self._add_pin_codes(rows)
+        self._add_village_details(rows, local_bodies)
 
         # longest name in words: find_names() never tries a longer phrase
         self.max_words = max(len(key.split()) for key in self.index)
@@ -92,8 +96,13 @@ class LgdData:
             self._add("block", name, {dist}, block_sds[code])
 
     def _add_villages(self, rows):
+        # spelling -> [(village code, LGD name, sub-district code)], to report the village itself
+        self.villages = defaultdict(list)
         for code, sd, name, pin in rows["village"]:
             self._add("village", name, {self._sd_district.get(sd)}, {sd})
+            if sd in self._sd_district:
+                for spelling in name_variants(name):
+                    self.villages[spelling].append((code, name, sd))
 
     def _add_gram_panchayats(self, rows, local_bodies):
         # a gram panchayat's district = the district of its villages
@@ -127,10 +136,45 @@ class LgdData:
 
     def _add_pin_codes(self, rows):
         # pin code -> districts of the villages that have this pin code
+        # pin code -> codes of the villages that have this pin code
         self.pin_districts = defaultdict(set)
+        self.pin_villages = defaultdict(set)
         for code, sd, name, pin in rows["village"]:
             if pin and sd in self._sd_district:
                 self.pin_districts[pin.strip()].add(self._sd_district[sd])
+                self.pin_villages[pin.strip()].add(code)
+
+    def _add_village_details(self, rows, local_bodies):
+        """What LGD knows about each village, and the Zila Panchayat of each district.
+
+            village_info[code]   -> (name, sub-district code)
+            village_gps[code]    -> [(GP code, GP name)]      (lgd_village_local_body)
+            village_blocks[code] -> [(block code, block name)] (lgd_village_block)
+            zila_panchayat[district code] -> (ZP code, ZP name)
+        """
+        self.village_info = {code: (name, sd) for code, sd, name, pin in rows["village"]
+                             if sd in self._sd_district}
+
+        self.village_gps = defaultdict(list)
+        for village, body in rows["village_local_body"]:
+            if village in self.village_info and body in local_bodies \
+                    and local_bodies[body][2] == "Gram Panchayat":
+                self.village_gps[village].append((body, local_bodies[body][0]))
+
+        block_name = {code: name for code, dist, name in rows["block"]}
+        self.village_blocks = defaultdict(list)
+        for village, block in rows["village_block"]:
+            if village in self.village_info and block in block_name:
+                self.village_blocks[village].append((block, block_name[block]))
+
+        # Zila Panchayats are named after their district: "Pakyong District"
+        code_of = {norm(name): code for code, name in self.district_name.items()}
+        self.zila_panchayat = {}
+        for code, (name, category, type_name) in local_bodies.items():
+            if type_name == "Zila Panchayat":
+                district = code_of.get(norm(name.replace("District", "")))
+                if district is not None:
+                    self.zila_panchayat[district] = (code, name)
 
     # -----------------------------------------------------------------------
     # Searching
